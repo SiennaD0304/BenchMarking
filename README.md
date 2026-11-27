@@ -65,7 +65,7 @@ conda run -n broccoli broccoli --help | head -5
 conda run -n fastoma nextflow -version
 conda run -n fastoma omamer --help | head -3
 conda run -n orthophy python tools/OrthoPhy/OrthoPhy.py --help | head -10
-conda run -n treepipe iqtree2 --version
+conda run -n treepipe iqtree --version
 ```
 
 To verify if the tools run on test data and ensure that all dependancies were installed correctly, the python scripts test_tools.py and get_test_data.py were used. Get_test_data.py is used to pull a small set of known protein orthologs for testing. Test_tools.py checks that all directories present contain a file, and produce an output using a series of pass fail tests on the pulled ortholog set. You must be be in the main folder to run the following commands 
