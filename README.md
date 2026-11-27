@@ -45,6 +45,9 @@ The tool FastOMA requires the OMA Orthology Database to be installed to successf
 ```
 cd data
 wget https://omabrowser.org/All/LUCA.h5 &
+
+#once database is installed change name to match downstream nomenclature
+mv LUCA.h5 omamerdb.h5
 ```
 For more information on how to install each tool, or on how each tool functions follow the links below:
 
