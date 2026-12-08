@@ -10,9 +10,7 @@ test/test-data/
 config/__pycache__/
 
 data/
-results/data/qfo2020*/
-results/raw/
-results/compare/*/*
-!results/compare/*/qc.tsv
-!results/compare/*/timing.tsv
-!results/compare/*/run_info.json
+results/
+!results/analysis
+!results/compare
+!results/raw
