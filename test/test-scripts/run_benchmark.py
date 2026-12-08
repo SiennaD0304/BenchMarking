@@ -49,6 +49,8 @@ import config  # noqa: E402
 CELL_SPLIT = re.compile(r"[\s,;]+|\|\|")
 # A Newick tip label: the token after "(" or "," up to ":", ",", ")" or ";"
 NEWICK_TIP = re.compile(r"(?<=[(,])('[^']*'|[^(),:;\[\]\s]+)")
+# One tree per line, "NAME: (tree);" (OrthoFinder's Resolved_Gene_Trees.txt)
+TREE_LINE = re.compile(r"^\s*([^\s:()]+)\s*:\s*(\(.*;)\s*$")
 
 
 # Function to compute the SHA-256 checksum of a file
@@ -139,9 +141,23 @@ class IdResolver:
         return None
 
 
-# Function to open a plain or gzipped text file
+# Function to open a text file, decompressing it if gzipped. Checks the first
+# two bytes rather than the name, because some tools gzip files without a
+# .gz extension.
 def open_text(path):
-    return gzip.open(path, "rt") if path.endswith(".gz") else open(path)
+    with open(path, "rb") as fh:
+        gzipped = fh.read(2) == b"\x1f\x8b"
+    return gzip.open(path, "rt") if gzipped else open(path)
+
+
+# Function to read a whole text file, or return None if it is not text
+# (binary intermediates such as pickles sit beside some tools' results)
+def read_text(path):
+    try:
+        with open_text(path) as fh:
+            return fh.read()
+    except (UnicodeDecodeError, EOFError, OSError):
+        return None
 
 
 # Function to read one group file into {group_id: set of gene IDs}.
@@ -150,10 +166,18 @@ def open_text(path):
 # every token elsewhere that resolves to a gene is kept, so header rows and
 # non-gene columns (OG IDs, clade names) drop out. If the first column is
 # itself a gene, the row is read as "gene <TAB> group" instead.
-def parse_groups(path, resolver):
+def parse_groups(path, resolver, whole_file=None):
     groups = {}
-    with open_text(path) as fh:
-        lines = fh.read().splitlines()
+    text = read_text(path)
+    if text is None:
+        return None                          # not a text file
+    # One group per file (OrthoPhy): every gene ID anywhere in the file
+    # belongs to the group named `whole_file`, whatever the file's layout
+    if whole_file:
+        genes = {g for tok in re.split(r"[\s,;>]+", text)
+                 if tok and (g := resolver.resolve(tok))}
+        return {whole_file: genes} if genes else {}
+    lines = text.splitlines()
     if lines and lines[0].startswith(">"):
         genes = {g for l in lines if l.startswith(">")
                  if (g := resolver.resolve(l[1:].split()[0]))}
@@ -295,7 +319,7 @@ def locate(tool, work):
         groups = n0 if os.path.isfile(n0) else os.path.join(res, "Orthogroups", "Orthogroups.tsv")
         return ([groups],
                 glob.glob(os.path.join(res, "Orthologues", "*", "*__v__*.tsv")),
-                glob.glob(os.path.join(res, "Resolved_Gene_Trees", "*")))
+                glob.glob(os.path.join(res, "Resolved_Gene_Trees", "*")))   # one file, one tree per line
     out = os.path.join(work, "out")
     if tool == "broccoli":
         return ([os.path.join(out, "dir_step3", "table_OGs_protein_names.txt")],
@@ -306,9 +330,58 @@ def locate(tool, work):
                 [os.path.join(out, "orthologs.tsv.gz")],
                 glob.glob(os.path.join(out, "genetrees", "*")))
     if tool == "orthophy":
-        return (glob.glob(os.path.join(out, "05_orthologs", "*")), [],
-                glob.glob(os.path.join(out, "04_gene_trees", "**", "*"), recursive=True))
+        # One folder per MCL inflation value (1.2 ... 2.0). Each pass keeps the
+        # groups it accepts and re-clusters the rest at the next value, so the
+        # final set is every folder combined.
+        return (glob.glob(os.path.join(out, "05_orthologs", "*", "*.ortholog")), [],
+                glob.glob(os.path.join(out, "04_gene_trees", "*", "fasttree", "*")))
     return ([], [], [])
+
+
+# Function to name an OrthoPhy group or tree by its inflation folder and file
+# stem (1.2_OG00004), since the same OG number recurs in different passes
+def orthophy_id(path):
+    parts = os.path.normpath(path).split(os.sep)
+    for folder in ("05_orthologs", "04_gene_trees"):
+        if folder in parts:
+            inflation = parts[parts.index(folder) + 1]
+            return f"{inflation}_{os.path.basename(path).split('.')[0]}"
+    return os.path.basename(path).split(".")[0]
+
+
+# Function to list the trees in a file as (name, newick) pairs: a file holds
+# either one tree, or one "NAME: (tree);" per line
+def iter_trees(path):
+    text = (read_text(path) or "").strip()
+    name = re.sub(r"(_tree)?\.[^.]*$", "", re.sub(r"\.gz$", "", os.path.basename(path)))
+    if text.startswith("(") and text.endswith(";") and text.count(";") == 1:
+        return [(name, text)]
+    return [(m.group(1), m.group(2)) for line in text.splitlines()
+            if (m := TREE_LINE.match(line))]
+
+
+# Function to keep one tree per group, where a tool writes several
+def select_trees(tool, trees, group_files):
+    if tool == "fastoma":
+        # One tree per taxonomic level and iteration of each family
+        # (HOG_F0001141_internal_1_it4): keep the largest, then the latest
+        best = {}
+        for name, text in trees:
+            family = re.match(r"HOG_[^_]+", name)
+            key = family.group(0) if family else name
+            it = re.search(r"_it(\d+)$", name)
+            score = (len(NEWICK_TIP.findall(text)), int(it.group(1)) if it else 0)
+            if key not in best or score > best[key][0]:
+                best[key] = (score, text)
+        return ([(k, t) for k, (_, t) in best.items()],
+                f"largest of {len(trees)} level trees kept per family")
+    if tool == "orthophy":
+        # A tree exists for every cluster tried, including rejected ones;
+        # keep those of accepted groups, named like their group
+        accepted = {orthophy_id(f) for f in group_files}
+        kept = [(n, t) for n, t in trees if n in accepted]
+        return kept, f"{len(kept)} of {len(trees)} cluster trees belong to accepted groups"
+    return trees, ""
 
 
 # Function to gather every tool's comparable results into the output folder
@@ -324,9 +397,14 @@ def collect(tools, work_root, outdir, resolver, orthovenn3):
         sources[tool] = [os.path.relpath(f, config.PROJECT_ROOT) for f in found]
 
         # Groups
-        groups = {}
+        groups, skipped = {}, 0
         for f in found:
-            for gid, genes in parse_groups(f, resolver).items():
+            parsed = parse_groups(f, resolver,
+                                  whole_file=orthophy_id(f) if tool == "orthophy" else None)
+            if parsed is None:
+                skipped += 1
+                continue
+            for gid, genes in parsed.items():
                 groups.setdefault(gid, set()).update(genes)
         membership = {}
         for gid, genes in sorted(groups.items()):
@@ -336,6 +414,7 @@ def collect(tools, work_root, outdir, resolver, orthovenn3):
         qc_rows.append((tool, "groups", len(groups),
                         f"{len(membership)}/{n_input} input genes assigned; "
                         f"{sum(c > 1 for c in membership.values())} in more than one group"
+                        + (f"; {skipped} non-text files skipped" if skipped else "")
                         if found else "no group file found"))
 
         # Pairwise orthologs
@@ -343,7 +422,10 @@ def collect(tools, work_root, outdir, resolver, orthovenn3):
             pairs, orphans = set(), 0
             for f in pair_files:
                 if os.path.isfile(f):
-                    orphans += parse_pairs(f, resolver, pairs)
+                    try:
+                        orphans += parse_pairs(f, resolver, pairs)
+                    except (UnicodeDecodeError, EOFError, OSError) as exc:
+                        print(f"  [warn] {tool}: could not read {f}: {exc}")
             pair_rows += [(tool, a, b) for a, b in sorted(pairs)]
             qc_rows.append((tool, "pairwise_orthologs", len(pairs),
                             f"{orphans} rows held a gene with no partner"))
@@ -351,22 +433,31 @@ def collect(tools, work_root, outdir, resolver, orthovenn3):
         # Gene trees, one file per group, tips relabeled to shared IDs
         tree_dir = os.path.join(outdir, "gene_trees", tool)
         shutil.rmtree(tree_dir, ignore_errors=True)
-        stats, n_trees = {"tips": 0, "unmapped": 0}, 0
+        stats, not_newick, written, trees = {"tips": 0, "unmapped": 0}, 0, set(), []
         for f in sorted(tree_files):
             if not os.path.isfile(f):
                 continue
-            text = open(f).read().strip()
-            if not (text.startswith("(") and text.endswith(";")):
-                continue                     # not a Newick tree
+            found_trees = iter_trees(f)
+            if not found_trees:
+                not_newick += 1              # alignments, logs, binary files
+            # OrthoPhy trees take their group's name; others keep their own
+            trees += [(orthophy_id(f) if tool == "orthophy" else n, t) for n, t in found_trees]
+        trees, kept_note = select_trees(tool, trees, found)
+        for name, text in trees:
             os.makedirs(tree_dir, exist_ok=True)
-            name = re.sub(r"(_tree)?\.[^.]*$", "", os.path.basename(f))
+            # Never let two trees overwrite each other
+            base, k = name, 2
+            while name in written:
+                name, k = f"{base}_{k}", k + 1
+            written.add(name)
             with open(os.path.join(tree_dir, name + ".nwk"), "w") as fh:
                 fh.write(relabel_tree(text, resolver, stats) + "\n")
-            n_trees += 1
         if tree_files:
-            qc_rows.append((tool, "gene_trees", n_trees,
+            qc_rows.append((tool, "gene_trees", len(trees),
                             f"{stats['tips']} tips, {stats['unmapped']} unmapped"
-                            + (f" (e.g. {stats['example']})" if "example" in stats else "")))
+                            + (f" (e.g. {stats['example']})" if "example" in stats else "")
+                            + f"; {not_newick} non-tree files skipped"
+                            + (f"; {kept_note}" if kept_note else "")))
 
         # Timing, written by the run step
         run_json = os.path.join(work_root, tool, "run.json")
