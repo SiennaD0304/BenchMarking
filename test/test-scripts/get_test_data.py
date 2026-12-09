@@ -51,26 +51,26 @@ EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
 # Species tag -> NCBI organism name. Tags become the species prefix in each ID.
 SPECIES = {
-    "Hsap": "Homo sapiens",
-    "Drer": "Danio rerio",
-    "Asag": "Anolis sagrei",
-    "Dmel": "Drosophila melanogaster",
-    "Cele": "Caenorhabditis elegans",
-    "Scer": "Saccharomyces cerevisiae",
-    "Pber": "Plasmodium berghei",
+    "Homo_sapiens": "Homo sapiens",
+    "Danio_rerio": "Danio rerio",
+    "Anolis_sagrei": "Anolis sagrei",
+    "Drosophila_melanogaster": "Drosophila melanogaster",
+    "Caenorhabditis_elegans": "Caenorhabditis elegans",
+    "Saccharomyces_cerevisiae_S288C": "Saccharomyces cerevisiae",
+    "Plasmodium_berghei_ANKA": "Plasmodium berghei",
 }
 
 # The seven focal sequences, fetched by accession so they are always present
 # even where symbol search returns nothing (Anolis and Plasmodium are thinly
 # annotated and may not respond to [Gene Name] queries).
 SEED_ACCESSIONS = {
-    "Hsap": ["NP_005774.2"],       # TXNDC9
-    "Drer": ["NP_001315504.1"],    # TXNDC9
-    "Asag": ["XP_060625760.1"],    # TXNDC9 (truncated record)
-    "Dmel": ["Q9VGV8.1"],          # Phosducin-like protein 3
-    "Cele": ["NP_498410.1"],       # TXNDC9
-    "Scer": ["NP_010469.3"],       # Plp1p
-    "Pber": ["XP_034422726.1"],    # Phosducin-like protein 3
+    "Homo_sapiens": ["NP_005774.2"],       # TXNDC9
+    "Danio_rerio": ["NP_001315504.1"],    # TXNDC9
+    "Anolis_sagrei": ["XP_060625760.1"],    # TXNDC9 (truncated record)
+    "Drosophila_melanogaster": ["Q9VGV8.1"],          # Phosducin-like protein 3
+    "Caenorhabditis_elegans": ["NP_498410.1"],       # TXNDC9
+    "Saccharomyces_cerevisiae_S288C": ["NP_010469.3"],       # Plp1p
+    "Plasmodium_berghei_ANKA": ["XP_034422726.1"],    # Phosducin-like protein 3
 }
 
 # Family -> gene symbols to search. Symbols differ between lineages, so each
