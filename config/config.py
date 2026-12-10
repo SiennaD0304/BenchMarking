@@ -20,10 +20,8 @@ LOG_DIR = os.path.join(RESULTS_DIR, "logs")
 TOOLS_DIR = os.path.join(PROJECT_ROOT, "tools")       # source-distributed tools
 
 # --- Installation test data ---
-TEST_DATA_DIR = os.path.join(PROJECT_ROOT, "test", "test-data")
-TEST_RAW_DIR = os.path.join(TEST_DATA_DIR, "test_raw")      # fetched, unprocessed
-TEST_DIR = os.path.join(TEST_DATA_DIR, "prepped")           # standardized test set
-TEST_RESULTS_DIR = os.path.join(RESULTS_DIR, "test-data")   # installation test output
+TEST_DIR = os.path.join(PROJECT_ROOT, "TestData", "install_check")
+TEST_RESULTS_DIR = os.path.join(RESULTS_DIR, "install-results")   # installation test output
 
 # --- Shared input format ---
 # Broccoli v2 reads only .fas/.fasta/.faa — NOT .fa. OrthoFinder and FastOMA
@@ -43,7 +41,7 @@ OF_TREE_METHOD = "fasttree"      # fasttree | fasttree_fastest | raxml | raxml-n
 FASTOMA_REVISION = "main"
 
 # --- Run parameters ---
-THREADS = 8               # fixed across tools so runtimes are comparable
+THREADS = 16               # fixed across tools so runtimes are comparable
 REPLICATES = 3            # runs per condition, for variance
 SCALE_SIZES = [5, 10, 15, 20, 25]   # species counts for the scaling curve
 SEED = 12345              # pin stochastic tree search
@@ -81,7 +79,7 @@ ORTHOPHY_PY = os.path.join(ORTHOPHY_DIR, "OrthoPhy.py")
 
 # Function to create every project directory if it does not already exist
 def ensure_dirs():
-    for d in (RAW_DIR, SHARED_DIR, TEST_RAW_DIR, TEST_DIR,
+    for d in (SHARED_DIR, TEST_DIR,
               RESULTS_DIR, TEST_RESULTS_DIR, LOG_DIR, TOOLS_DIR):
         os.makedirs(d, exist_ok=True)
 

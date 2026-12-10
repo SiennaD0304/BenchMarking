@@ -151,7 +151,11 @@ def test_fastoma(indir, outdir):
     in_folder = os.path.join(d, "in_folder")
     os.makedirs(os.path.join(in_folder, "proteome"))
     copy_proteomes(indir, os.path.join(in_folder, "proteome"))
-    for src, name, label in [(config.SPECIES_TREE, "species_tree.nwk", "species_tree_present"),
+    # Use a species tree stored next to the input folder if there is one
+    # (e.g. TestData/install_check.species_tree.nwk); otherwise the project tree.
+    # Kept outside the folder so Broccoli doesn't read it as a proteome.
+    tree = os.path.join(indir, "install_check.species_tree.nwk")
+    for src, name, label in [(tree, "species_tree.nwk", "species_tree_present"),
                              (config.OMAMER_DB, "omamerdb.h5", "omamer_db_present")]:
         if not os.path.isfile(src):
             record("fastoma", label, "FAIL", f"not found: {os.path.relpath(src)}")
@@ -205,7 +209,7 @@ def test_orthophy(indir, outdir):
     # tool's own log file (Ortholog-Finder2.log) and passes falsely.
     check_path("orthophy", "ortholog_sets", os.path.join(d, "05_orthologs"))
     # The check that decides whether OrthoPhy stays in the project
-    check_path("orthophy", "gene_trees", os.path.join(d, "**", "*.tre*"))
+    check_path("orthophy", "gene_trees", os.path.join(d, "**", "fasttree", "*.nwk"))
 
 
 TESTS = {
@@ -221,8 +225,7 @@ def check_args():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-i", "--input", default=config.TEST_DIR,
-                        help="directory of standardized test FASTAs "
-                             "(default: test/test-data/prepped)")
+                        help="directory of standardized test FASTAs")
     parser.add_argument("-o", "--output", default=config.TEST_RESULTS_DIR,
                         help="output directory (default: results/test-data)")
     parser.add_argument("-t", "--tools", nargs="+", default=config.CLI_TOOLS,
