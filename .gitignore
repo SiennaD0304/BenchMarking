@@ -10,6 +10,7 @@ config/__pycache__/
 
 data/
 results/
+test/install-results/
 !results/analysis
 !results/compare
 !results/raw
