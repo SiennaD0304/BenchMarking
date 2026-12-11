@@ -1,6 +1,6 @@
 """
 Installation test: verify each tool (a) runs without error on a small input and
-(b) produces the SPECIFIC outputs this project depends on.
+(b) produces the specific outputs this project depends on.
 
 Writes a PASS/FAIL report to results/test-data/test_report.tsv.
 
@@ -32,7 +32,7 @@ def record(tool, check, status, detail=""):
 
 # Function to check whether a path has an output: a file must be non-empty,
 # and a directory must contain at least one file. Several tools create their
-# output folders before doing any work, so there just being a directory isn't enoguh.
+# output folders before doing any work, so just checkign for a directory isn't enoguh.
 def has_content(p):
     if os.path.isdir(p):
         return any(os.path.isfile(f) and os.path.getsize(f) > 0
@@ -48,7 +48,7 @@ def check_path(tool, label, pattern):
         record(tool, label, "FAIL", f"not found: {os.path.relpath(pattern)}")
     return bool(hits)
 
-# Function to run a command in a tool's conda env, logging stdout and stderr
+# Function to run a command in a tool's conda env, logging stdout (normal status updates) and stderr (error messages)
 def run_in_env(tool, cmd, logfile, cwd=None):
     os.makedirs(os.path.dirname(logfile), exist_ok=True)
     with open(logfile, "w") as log:
@@ -168,7 +168,7 @@ def test_fastoma(indir, outdir):
                 "-r", config.FASTOMA_REVISION, "-params-file", "params.json"],
                os.path.join(config.LOG_DIR, "test_fastoma.log"), cwd=d)
     # RootHOGs = full families incl. paralogs. OrthologousGroups collapses to one
-    # gene per species and would discard the paralogy under study.
+    # gene per species and would discard the paralogy.
     check_path("fastoma", "root_hogs", os.path.join(d, "out", "RootHOGs.tsv"))
     check_path("fastoma", "orthoxml", os.path.join(d, "out", "*.orthoxml"))
     check_path("fastoma", "gene_trees", os.path.join(d, "out", "**", "*enetree*"))
@@ -205,10 +205,9 @@ def test_orthophy(indir, outdir):
             f"{e}({sum(1 for f in glob.glob(os.path.join(d, e, '**', '*'), recursive=True) if os.path.isfile(f))})"
             for e in steps)
         record("orthophy", "step_folders", "INFO", summary or "none")
-    # Target the folder itself: a loose pattern like *rtholog* also matches the
+    # Target the folder: a loose pattern like *rtholog* also matches the
     # tool's own log file (Ortholog-Finder2.log) and passes falsely.
     check_path("orthophy", "ortholog_sets", os.path.join(d, "05_orthologs"))
-    # The check that decides whether OrthoPhy stays in the project
     check_path("orthophy", "gene_trees", os.path.join(d, "**", "fasttree", "*.nwk"))
 
 
