@@ -18,8 +18,7 @@ import shutil
 import subprocess
 import sys
 
-# Scripts are in test/test-scripts/; config.py is in config/. Both are
-# inside the project root (bench/), so config is two directories up.
+# Scripts are in test/test-scripts/; config.py is in config/
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config"))
 import config
 

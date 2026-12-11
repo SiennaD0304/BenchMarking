@@ -20,7 +20,7 @@ import os
 import re
 import sys
 
-# Scripts live in test/test-scripts/; config.py lives in config/, two levels up.
+# Scripts live in test/test-scripts/; config.py lives in config/
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config"))
 import config  # noqa: E402
 

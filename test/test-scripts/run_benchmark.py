@@ -18,12 +18,11 @@ Output folder:
 
 Broccoli writes no per-group gene trees (its phylome trees are query-centric)
 and OrthoPhy writes no pairwise orthologs, so those entries are absent.
-OrthoVenn3 is web-based: pass its exported cluster table with --orthovenn3.
 
 Example (from the project root):
-  python test/test-scripts/run_benchmark.py -i data/qfo2020 -o results/compare/qfo2020 \
-      --species-tree data/qfo2020_species_tree.nw --taxonomy data/qfo2020_taxonomy.tsv
-  python test/test-scripts/run_benchmark.py -i data/qfo2020 -o results/compare/qfo2020 --collect-only
+  python test/test-scripts/run_benchmark.py -i data/qfo2022 -o results/compare/qfo2022 \
+      --species-tree data/qfo2022_species_tree.nw --taxonomy data/qfo2022_taxonomy.tsv
+  python test/test-scripts/run_benchmark.py -i data/qfo2022 -o results/compare/qfo2022 --collect-only
 """
 
 import argparse
@@ -40,12 +39,11 @@ import subprocess
 import sys
 import time
 
-# Scripts live in test/test-scripts/; config.py lives in config/, two levels up.
+# Scripts live in test/test-scripts/; config.py lives in config/
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config"))
 import config  # noqa: E402
 
-# Separators between gene IDs inside one table cell. "||" is split on because
-# it never occurs inside a Species|accession ID, while a single "|" does.
+# Separators between gene IDs inside one table cell
 CELL_SPLIT = re.compile(r"[\s,;]+|\|\|")
 # A Newick tip label: the token after "(" or "," up to ":", ",", ")" or ";"
 NEWICK_TIP = re.compile(r"(?<=[(,])('[^']*'|[^(),:;\[\]\s]+)")
@@ -78,8 +76,7 @@ def read_taxonomy():
     return tax
 
 
-# Function to copy the proteomes into a tool's input folder (optionally nested
-# by clade) and confirm every copy is byte-identical to its source
+# Function to copy the proteomes into a tool's input folder
 def copy_input(files, dest, nested=None):
     identical = True
     for f in files:
@@ -100,7 +97,7 @@ def sanitize(gene_id):
 class IdResolver:
     """Maps a tool's version of a gene ID back to the shared Species|accession."""
 
-    # Function to index every input ID, both exactly and in sanitized form
+    # Function to index every input ID
     def __init__(self, files):
         self.exact, sanitized, clashes = {}, {}, set()
         for f in files:
@@ -124,13 +121,11 @@ class IdResolver:
         # FastOMA can join extra fields onto an ID with "||"
         yield token.split("||")[0]
         # OrthoFinder writes tree tips as "<species>_<gene>". Species tags can
-        # contain "_" themselves (UP000000536_69014), so strip a known tag
-        # rather than splitting on the first "_".
+        # contain "_"  (UP000000536_69014), so strip rather than splitting on the first "_".
         for sp in self.species:
             if token.startswith(sp + "_"):
                 yield token[len(sp) + 1:]
 
-    # Function to resolve one token to a shared ID, or None if it is not a gene
     def resolve(self, token):
         token = token.strip().strip("'\"")
         for cand in self._candidates(token):
@@ -141,17 +136,14 @@ class IdResolver:
         return None
 
 
-# Function to open a text file, decompressing it if gzipped. Checks the first
-# two bytes rather than the name, because some tools gzip files without a
-# .gz extension.
+# Function to open a text file
 def open_text(path):
     with open(path, "rb") as fh:
         gzipped = fh.read(2) == b"\x1f\x8b"
     return gzip.open(path, "rt") if gzipped else open(path)
 
 
-# Function to read a whole text file, or return None if it is not text
-# (binary intermediates such as pickles sit beside some tools' results)
+# Function to read a text file
 def read_text(path):
     try:
         with open_text(path) as fh:
@@ -171,8 +163,7 @@ def parse_groups(path, resolver, whole_file=None):
     text = read_text(path)
     if text is None:
         return None                          # not a text file
-    # One group per file (OrthoPhy): every gene ID anywhere in the file
-    # belongs to the group named `whole_file`, whatever the file's layout
+    # One group per file (OrthoPhy)
     if whole_file:
         genes = {g for tok in re.split(r"[\s,;>]+", text)
                  if tok and (g := resolver.resolve(tok))}
@@ -232,10 +223,7 @@ def relabel_tree(text, resolver, stats):
     return NEWICK_TIP.sub(swap, text)
 
 
-# Function to run one tool in its conda env and record its own resource use.
-# os.wait4 reports usage for this child alone. resource.getrusage with
-# RUSAGE_CHILDREN would instead carry the largest earlier tool's peak memory
-# into every tool that runs after it.
+# Function to run a tool in its conda env and record its resource use.
 def profile(tool, cmd, work, cwd=None):
     start = time.perf_counter()
     with open(os.path.join(work, "run.log"), "w") as log:
@@ -293,7 +281,7 @@ def run_fastoma(files, work):
 
 
 # Function to run OrthoPhy. It reads taxonomy from folder nesting, so its copy
-# of the input is arranged by clade; the files themselves are unchanged.
+# of the input is arranged by clade
 def run_orthophy(files, work):
     inp = os.path.join(work, "input")
     identical = copy_input(files, inp, nested=read_taxonomy())
@@ -339,7 +327,7 @@ def locate(tool, work):
 
 
 # Function to name an OrthoPhy group or tree by its inflation folder and file
-# stem (1.2_OG00004), since the same OG number recurs in different passes
+# stem (1.2_OG00004)
 def orthophy_id(path):
     parts = os.path.normpath(path).split(os.sep)
     for folder in ("05_orthologs", "04_gene_trees"):
@@ -349,8 +337,7 @@ def orthophy_id(path):
     return os.path.basename(path).split(".")[0]
 
 
-# Function to list the trees in a file as (name, newick) pairs: a file holds
-# either one tree, or one "NAME: (tree);" per line
+# Function to list the trees in a file as (name, newick) pairs
 def iter_trees(path):
     text = (read_text(path) or "").strip()
     name = re.sub(r"(_tree)?\.[^.]*$", "", re.sub(r"\.gz$", "", os.path.basename(path)))
@@ -478,7 +465,7 @@ def collect(tools, work_root, outdir, resolver, orthovenn3):
     return sources, qc_rows
 
 
-# Function to write a tab-separated table with a header row
+# Function to write a tsv
 def write_tsv(path, header, rows):
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh, delimiter="\t")
